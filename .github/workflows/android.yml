@@ -12,32 +12,40 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-
-      - name: Build APK
+      - name: Extract Android project
         run: |
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            echo "Gradle wrapper tidak ditemukan di root project"
+          mkdir -p source
+          unzip -q oee-report-github-cloud.zip -d source
+
+      - name: Find and build Android project
+        run: |
+          WRAPPER=$(find "$GITHUB_WORKSPACE/source" -type f -name gradlew -print -quit)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: File gradlew tidak ditemukan di dalam ZIP."
+            echo "Periksa apakah ZIP berisi project Android lengkap."
             exit 1
           fi
+
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          echo "Project ditemukan: $PROJECT_DIR"
+
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: OEE-Report-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
